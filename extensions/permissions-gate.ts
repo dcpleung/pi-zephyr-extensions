@@ -11,7 +11,7 @@
  */
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { Key, matchesKey, truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { Key, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 
 type Pattern = { pattern: RegExp; label: string };
 
@@ -151,9 +151,24 @@ function confirmCommand(ctx: ExtensionContext, command: string, reason: string, 
 				out.push("");
 				for (const l of wrapped.slice(scroll, scroll + page)) out.push(truncateToWidth(`  ${l}`, width));
 				out.push("");
-				["Yes", "No"].forEach((label, i) => {
-					const line = i === selected ? theme.fg("accent", `→ ${label}`) : `  ${label}`;
-					out.push(truncateToWidth(line, width));
+				/*
+				 * The selected choice fills the whole row with the theme's success (Yes, green) or error
+				 * (No, red) panel colour, so the current choice is obvious at a glance.
+				 */
+				(["Yes", "No"] as const).forEach((label, i) => {
+					const color = i === 0 ? "success" : "error";
+					if (i !== selected) {
+						out.push(truncateToWidth(`  ${theme.fg(color, label)}`, width));
+						return;
+					}
+					const bg = i === 0 ? "toolSuccessBg" : "toolErrorBg";
+					const bgOpen = theme.bg(bg, "").replace(/\x1b\[49m$/, "");
+					/* Re-open the background after any full reset inside the text. */
+					const text = truncateToWidth(theme.bold(theme.fg(color, `→ ${label}`)), width).replaceAll(
+						"\x1b[0m",
+						`\x1b[0m${bgOpen}`,
+					);
+					out.push(`${bgOpen}${text}${" ".repeat(Math.max(0, width - visibleWidth(text)))}\x1b[49m`);
 				});
 				const pos =
 					max > 0 ? `lines ${scroll + 1}-${scroll + page} of ${wrapped.length}; Shift+↑↓/PgUp/PgDn scroll` : "";
