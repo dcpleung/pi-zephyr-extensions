@@ -22,6 +22,9 @@ Artifacts are stored outside the repo in `~/.pi/agent/zephyr-agent/<repo>/{solut
 paths. The active feature is the one saved in the session, else the current branch name
 (not on `main`, `master` or `vX.Y-branch`). Set it with `/zfeature <slug>`.
 
+Agents are told to read only `solutions/` (kind `solution` with no `name` returns that directory)
+and the active feature's directory, and to ask before looking at another feature's `work/` folder.
+
 Env vars: `ZEPHYR_AGENT_PROJECT`, `ZEPHYR_AGENT_ARTIFACTS`, `ZEPHYR_AGENT_FEATURE_DIR`; set
 `ZEPHYR_AGENT_FEATURE_DIR_OVERRIDE` to force a feature.
 

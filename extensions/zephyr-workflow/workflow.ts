@@ -45,7 +45,10 @@ export interface WorkflowConfig {
 export interface WorkflowHandle {
 	/* Make <slug> the active feature (persisted in the session), creating its state.json; returns its directory. */
 	useFeature(slug: string, cwd: string): { feature: string; dir: string };
-	/* Resolve an artifact path for the active feature (see the artifact path tool). */
+	/*
+	 * Resolve an artifact path for the active feature (see the artifact path tool). kind "solution"
+	 * with a name gives that note's file; without a name, the solutions directory itself.
+	 */
 	pathFor(kind: string, name?: string): string;
 }
 
@@ -110,7 +113,7 @@ export function registerWorkflow(pi: ExtensionAPI, cfg: WorkflowConfig): Workflo
 		if (kind === "solution") {
 			const dir = join(repoDir(), "solutions");
 			mkdirSync(dir, { recursive: true });
-			return join(dir, `${slugify(name ?? "untitled")}.md`);
+			return name ? join(dir, `${slugify(name)}.md`) : dir;
 		}
 		const dir = featureDir();
 		if (!dir) throw new Error(`No active feature. Use /${cfg.featureCommand} <slug> first.`);
@@ -143,13 +146,20 @@ export function registerWorkflow(pi: ExtensionAPI, cfg: WorkflowConfig): Workflo
 
 	pi.on("before_agent_start", async (event, ctx) => {
 		ensureFeature(ctx.cwd);
+		/*
+		 * Only the two directories the agent may read are named. The repo directory above them also
+		 * holds every other feature's work/ folder, which is in-progress work, not reference material.
+		 */
 		return {
 			systemPrompt:
 				event.systemPrompt +
 				`\n\n## ${cfg.title}\n` +
 				`Workflow artifacts (${KINDS.map((k) => (k === "solution" ? "solutions" : k)).join(", ")}) live OUTSIDE the ${cfg.repoNoun}. ` +
 				`Never write them into the repo. Use the ${cfg.toolName} tool to resolve paths.\n` +
-				`- Artifact root: ${repoDir()}\n` +
+				`Read only these two places: the solutions directory (shared, finished learnings) and the active ` +
+				`feature's directory. Do not list or read other features' directories: they are other work in ` +
+				`progress (drafts, unreviewed plans, scratch files), not reference material. If another feature ` +
+				`looks relevant, ask the user first.\n` +
 				`- Solutions (shared learnings): ${join(repoDir(), "solutions")}\n` +
 				`- Active feature: ${feature ?? `(none; on main or detached HEAD: ask the user for a slug and pass it as the feature parameter of ${cfg.toolName})`}\n` +
 				(featureDir() ? `- Feature directory: ${featureDir()}\n` : ""),
@@ -161,10 +171,13 @@ export function registerWorkflow(pi: ExtensionAPI, cfg: WorkflowConfig): Workflo
 		label: cfg.toolLabel,
 		description:
 			"Resolve (and create the parent of) a workflow artifact path outside the repo. " +
-			`kind: ${KINDS.filter((k) => k !== "solution").join("|")} for the active feature, solution (needs name) for shared learnings.`,
+			`kind: ${KINDS.filter((k) => k !== "solution").join("|")} for the active feature; solution for shared ` +
+			"learnings: with name, that note's file (to write one); without name, the solutions directory (to search).",
 		parameters: Type.Object({
 			kind: Type.String({ description: KINDS.join("|") }),
-			name: Type.Optional(Type.String({ description: "Slug for solutions" })),
+			name: Type.Optional(
+				Type.String({ description: "Slug of a solution note; omit with kind solution to get the directory" }),
+			),
 			feature: Type.Optional(Type.String({ description: "Set the active feature first (only when none is active)" })),
 		}),
 		async execute(_id, params, _signal, _onUpdate, ctx) {

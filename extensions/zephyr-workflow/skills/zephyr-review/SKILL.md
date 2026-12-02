@@ -17,7 +17,7 @@ Preferred: dispatch one area reviewer per MAINTAINERS.yml area, using the `subag
 
 Subagents are read-only. Cross-cutting checks below (commit message, compliance, hardware risk, security, portability) are yours. If the subagent tool is unavailable, review each area yourself in turn.
 
-Collect the diff (`git diff upstream/main...HEAD` or `origin/main`). Check `solutions/` for known pitfalls. Review through each lens and record findings by severity (blocker / should-fix / nit) with file:line.
+Collect the diff (`git diff upstream/main...HEAD` or `origin/main`). Check the solutions directory (`zephyr_agent_artifact_path` kind `solution` with no `name` returns it) for known pitfalls. Review through each lens and record findings by severity (blocker / should-fix / nit) with file:line.
 
 - **Kernel/concurrency**: ISR vs thread context, blocking calls in ISRs, `K_FOREVER`, spinlock/mutex/sem misuse, priorities, SMP races.
 - **Memory**: stack sizes, heap use, alignment, cache/DMA buffers, footprint growth.
