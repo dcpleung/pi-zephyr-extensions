@@ -39,6 +39,16 @@ function summarize(args: unknown): string {
 		text = String(a[key]);
 		/* For file tools, a pattern or path alone is enough; add the path to a pattern search. */
 		if (key === "pattern" && typeof a.path === "string") text += ` ${a.path}`;
+		/* read: show the line range, path:start-end (offset is 1-indexed; no limit means to the end). */
+		if (key === "path") {
+			const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : undefined);
+			const offset = n(a.offset);
+			const limit = n(a.limit);
+			if (offset !== undefined || limit !== undefined) {
+				const start = offset ?? 1;
+				text += `:${start}-${limit !== undefined ? start + limit - 1 : ""}`;
+			}
+		}
 	} else {
 		try {
 			text = JSON.stringify(args) ?? "";
